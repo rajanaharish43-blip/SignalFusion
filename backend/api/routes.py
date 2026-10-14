@@ -1,3 +1,12 @@
+import os
+import sys
+
+_BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+_ROOT_DIR = os.path.dirname(_BASE_DIR)
+for _p in [_ROOT_DIR, _BASE_DIR]:
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
 from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect
 from sqlalchemy.orm import Session
 from backend import database
@@ -6,7 +15,12 @@ from backend.models import schemas
 from backend.services import data_generator
 from backend.services import normalizer
 from backend.services import incident_engine
-from fusion_engine.correlation import fusion
+
+try:
+    from backend.fusion import fusion
+except ImportError:
+    from fusion_engine.correlation import fusion
+
 from typing import List
 import uuid
 import datetime

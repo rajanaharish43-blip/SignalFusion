@@ -25,58 +25,94 @@ Security Operations Centers (SOCs) are drowning in alerts. A single attacker att
 
 ```mermaid
 graph TD
-    A[Wazuh Manager / Synthetic Alerts] -->|Webhook| B(SignalFusion Collector)
+    A[Wazuh SIEM / Synthetic Alerts] -->|Webhook| B(SignalFusion Collector)
     B --> C{Alert Normalizer}
     C --> D[Fusion Engine]
-    D -->|Correlates IP, Time, User| E[Incident Engine]
-    E --> F[(PostgreSQL Database)]
+    D -->|Correlates IP, Time, User, Stage| E[Incident Engine]
+    E --> F[(Database: SQLite / PostgreSQL)]
     F --> G[WebSocket API]
     G --> H[React SOC Dashboard]
 ```
 
 ---
 
-## 🚀 Getting Started
+## 🚀 Quick Start (Zero Docker Needed — Runs Anywhere!)
 
-SignalFusion is fully Dockerized for a seamless setup experience. 
+SignalFusion is built to run on any computer with standard **Python (3.10+)** and **Node.js (18+)**. It uses an embedded **SQLite database by default**, so you don't need to configure PostgreSQL or install Docker Desktop.
 
-### Prerequisites
-- [Docker](https://www.docker.com/products/docker-desktop) and Docker Compose installed.
+### Option 1: One-Click Launch (Easiest)
 
-### Run with Docker (Recommended)
-You can launch the entire stack (PostgreSQL database, FastAPI backend, and React frontend) with a single command:
+- **On Windows:** Double-click or run:
+  ```cmd
+  run.bat
+  ```
+- **On Linux / macOS / GitHub Codespaces:**
+  ```bash
+  chmod +x run.sh && ./run.sh
+  ```
+*This automatically sets up your virtual environment, installs packages, launches both servers, and opens the dashboard!*
 
+---
+
+### Option 2: Standard Manual Run
+
+#### 1. Start Backend (Terminal 1)
+```bash
+cd backend
+python -m venv venv
+# On Windows:
+venv\Scripts\activate
+# On Linux/macOS:
+source venv/bin/activate
+
+pip install -r requirements.txt
+python main.py
+```
+*API will run on `http://localhost:8000` (Docs at `http://localhost:8000/docs`)*
+
+#### 2. Start Frontend (Terminal 2)
+```bash
+cd frontend
+npm install
+npm run dev
+```
+*Dashboard will open on `http://localhost:5173`*
+
+---
+
+### Option 3: Run with Docker (Optional)
+
+If you prefer containers with PostgreSQL:
 ```bash
 docker-compose up --build
 ```
 
-- **Frontend Dashboard:** `http://localhost:5173`
-- **Backend API Docs:** `http://localhost:8000/docs`
-
-### Alternative: GitHub Codespaces
-Click the **Code** button on this repository and select **Create codespace**. A cloud environment will spin up with the required dependencies pre-installed!
-
 ---
 
 ## 🎮 How to Test & Demo
-1. Open your browser to `http://localhost:5173/`.
-2. Click **"Simulate APT Attack"** to inject a stream of synthetic security alerts.
-3. Watch the Fusion Engine correlate those raw alerts into a single, high-severity Incident in real-time.
-4. Click on the generated incident to see the attack timeline, MITRE mappings, and the explainable correlation reasoning.
 
-**Testing Live Wazuh Integration:**
-If you have a live Wazuh environment, you can configure it to push alerts directly to SignalFusion. Follow the instructions in [docs/wazuh-setup.md](./docs/wazuh-setup.md).
-Alternatively, you can simulate a live Wazuh instance pushing webhooks by running:
-```bash
-docker-compose exec backend python collectors/wazuh/wazuh_simulator.py
-```
+1. Open your browser to **`http://localhost:5173`**.
+2. Click **"Simulate APT Attack"** to inject a rapid series of synthetic security alerts.
+3. Watch the Fusion Engine correlate those raw alerts into a single, high-severity Incident in real-time via WebSockets.
+4. Click on the generated incident to inspect:
+   - **Attack Timeline** (Step-by-step kill-chain)
+   - **MITRE ATT&CK Mapping**
+   - **Explainable Correlation Reasoning** (why the alerts were fused)
+
+### Testing Real Wazuh Integration
+- **Live Wazuh SIEM:** Follow the setup guide in [`docs/wazuh-setup.md`](./docs/wazuh-setup.md) to point your Wazuh Manager to `http://<YOUR_IP>:8000/alerts/wazuh`.
+- **Wazuh Simulator:** Simulate real Wazuh webhooks without needing a full Wazuh cluster:
+  ```bash
+  python backend/wazuh_simulator.py
+  ```
 
 ---
 
 ## 🛠️ Technology Stack
 - **Backend:** Python, FastAPI, SQLAlchemy
-- **Database:** PostgreSQL
+- **Database:** SQLite (Zero-config default) / PostgreSQL (Optional via Docker)
 - **Frontend:** React, Vite, TailwindCSS, WebSockets
-- **Infrastructure:** Docker & Docker Compose
-- **Security:** Native Wazuh Integration
+- **Deployment:** 1-Click Scripts (`run.bat`, `run.sh`), GitHub Codespaces, or Docker Compose
+- **Security:** Native Wazuh Webhook Collector & MITRE ATT&CK Mapping
+
 

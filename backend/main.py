@@ -1,3 +1,18 @@
+import os
+import sys
+
+# Automatically ensure project root and backend folder are in sys.path
+# This allows running via:
+# 1. python main.py (from backend/)
+# 2. uvicorn main:app (from backend/)
+# 3. uvicorn backend.main:app (from project root)
+# 4. docker / anywhere else without manual PYTHONPATH configuration
+_BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+_ROOT_DIR = os.path.dirname(_BASE_DIR)
+for _p in [_ROOT_DIR, _BASE_DIR]:
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from backend.api.routes import router
