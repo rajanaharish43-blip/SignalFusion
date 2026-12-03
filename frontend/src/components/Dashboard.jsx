@@ -1,16 +1,22 @@
 import React, { useEffect, useState } from 'react';
-import { fetchStats, fetchIncidents, simulateAttack } from '../api';
+import { fetchStats, fetchIncidents, getAuthToken, simulateAttack } from '../api';
 import { AlertCircle, AlertTriangle, ShieldCheck, Activity, Zap } from 'lucide-react';
 
 export default function Dashboard({ onSelectIncident }) {
   const [stats, setStats] = useState({ alerts: 0, incidents: 0, critical: 0, resolved: 0 });
   const [incidents, setIncidents] = useState([]);
+  const [error, setError] = useState('');
 
   const loadData = async () => {
-    const s = await fetchStats();
-    setStats(s);
-    const i = await fetchIncidents();
-    setIncidents(i);
+    try {
+      const s = await fetchStats();
+      setStats(s);
+      const i = await fetchIncidents();
+      setIncidents(i);
+      setError('');
+    } catch (requestError) {
+      setError(requestError.message);
+    }
   };
 
   useEffect(() => {
@@ -18,7 +24,11 @@ export default function Dashboard({ onSelectIncident }) {
     
     // Connect to WebSocket using current host to work in Codespaces
     const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const ws = new WebSocket(`${wsProtocol}//${window.location.host}/ws/dashboard`);
+    const token = getAuthToken();
+    const ws = new WebSocket(
+      `${wsProtocol}//${window.location.host}/ws/dashboard`,
+      ['signalfusion', `bearer.${token}`]
+    );
     
     ws.onmessage = (event) => {
       if (event.data === 'UPDATE') {
@@ -32,8 +42,12 @@ export default function Dashboard({ onSelectIncident }) {
   }, []);
 
   const handleSimulate = async (scenario) => {
-    await simulateAttack(scenario);
-    await loadData();
+    try {
+      await simulateAttack(scenario);
+      await loadData();
+    } catch (requestError) {
+      setError(requestError.message);
+    }
   };
 
   return (
@@ -55,6 +69,8 @@ export default function Dashboard({ onSelectIncident }) {
           </button>
         </div>
       </div>
+
+      {error && <p role="alert" className="rounded border border-red-800 bg-red-950/40 p-3 text-sm text-red-300">{error}</p>}
 
       {/* Stats Row */}
       <div className="grid grid-cols-4 gap-4">

@@ -4,11 +4,13 @@ import { ArrowLeft, ShieldAlert, Cpu, Activity, Shield, MapPin, Globe } from 'lu
 
 export default function IncidentView({ incidentId, onBack }) {
   const [incident, setIncident] = useState(null);
+  const [error, setError] = useState('');
 
   useEffect(() => {
-    fetchIncident(incidentId).then(setIncident);
+    fetchIncident(incidentId).then(setIncident).catch((requestError) => setError(requestError.message));
   }, [incidentId]);
 
+  if (error) return <div role="alert" className="p-8 text-center text-red-300">{error}</div>;
   if (!incident) return <div className="p-8 text-center text-slate-400">Loading incident...</div>;
 
   return (

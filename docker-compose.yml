@@ -5,10 +5,8 @@ services:
     image: postgres:15-alpine
     environment:
       POSTGRES_USER: signalfusion
-      POSTGRES_PASSWORD: password
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD to a strong random value}
       POSTGRES_DB: signalfusion_db
-    ports:
-      - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -22,28 +20,32 @@ services:
       context: .
       dockerfile: backend/Dockerfile
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     environment:
-      - DATABASE_URL=postgresql://signalfusion:password@db:5432/signalfusion_db
-      - PYTHONPATH=/app
+      DATABASE_URL: postgresql://signalfusion:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD to a strong random value}@db:5432/signalfusion_db
+      PYTHONPATH: /app
+      SIGNALFUSION_API_TOKEN: ${SIGNALFUSION_API_TOKEN:?Set SIGNALFUSION_API_TOKEN}
+      WAZUH_WEBHOOK_TOKEN: ${WAZUH_WEBHOOK_TOKEN:?Set WAZUH_WEBHOOK_TOKEN}
     volumes:
       - .:/app
     depends_on:
       db:
         condition: service_healthy
-    command: uvicorn backend.main:app --host 0.0.0.0 --port 8000 --reload
+    command: uvicorn backend.main:app --host 0.0.0.0 --port 8000
 
   frontend:
     build:
       context: ./frontend
       dockerfile: Dockerfile
     ports:
-      - "5173:5173"
+      - "127.0.0.1:5173:5173"
     volumes:
       - ./frontend:/app
       - /app/node_modules
     environment:
       - VITE_API_URL=http://localhost:8000
+      - VITE_API_PROXY_TARGET=http://backend:8000
+      - VITE_DEV_HOST=0.0.0.0
     depends_on:
       - backend
 

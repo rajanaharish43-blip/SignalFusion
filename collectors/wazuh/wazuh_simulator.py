@@ -1,10 +1,11 @@
 import urllib.request
 import json
+import os
 import time
 import random
 
 # The SignalFusion webhook endpoint
-WEBHOOK_URL = "http://localhost:8000/alerts/wazuh"
+WEBHOOK_URL = os.getenv("SIGNALFUSION_WEBHOOK_URL", "http://localhost:8000/alerts/wazuh")
 
 # A sequence of Wazuh alerts representing a brute force attack followed by a successful login
 wazuh_alerts = [
@@ -45,8 +46,18 @@ wazuh_alerts = [
 
 def send_alert(alert):
     print(f"[*] Sending Wazuh Alert: {alert['rule']['description']}")
+    token = os.getenv("WAZUH_WEBHOOK_TOKEN")
+    if not token:
+        raise RuntimeError("WAZUH_WEBHOOK_TOKEN must be configured")
     data = json.dumps(alert).encode('utf-8')
-    req = urllib.request.Request(WEBHOOK_URL, data=data, headers={'Content-Type': 'application/json'})
+    req = urllib.request.Request(
+        WEBHOOK_URL,
+        data=data,
+        headers={
+            'Content-Type': 'application/json',
+            'Authorization': f'Bearer {token}',
+        },
+    )
     
     try:
         response = urllib.request.urlopen(req)
