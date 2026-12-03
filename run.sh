@@ -39,6 +39,9 @@ if [ ! -d "frontend/node_modules" ]; then
     (cd frontend && npm install)
 fi
 
+export SIGNALFUSION_API_TOKEN="${SIGNALFUSION_API_TOKEN:-$($PYTHON_CMD -c 'import secrets; print(secrets.token_urlsafe(32))')}"
+export WAZUH_WEBHOOK_TOKEN="${WAZUH_WEBHOOK_TOKEN:-$($PYTHON_CMD -c 'import secrets; print(secrets.token_urlsafe(32))')}"
+
 cleanup() {
     echo ""
     echo "[*] Stopping SignalFusion services..."
@@ -61,6 +64,8 @@ echo "========================================================"
 echo "  SignalFusion is running!"
 echo "  Dashboard: http://localhost:5173"
 echo "  API Docs:  http://localhost:8000/docs"
+echo "  API token: $SIGNALFUSION_API_TOKEN"
+echo "  Wazuh webhook token: $WAZUH_WEBHOOK_TOKEN"
 echo "========================================================"
 echo "Press Ctrl+C to stop all servers."
 echo ""

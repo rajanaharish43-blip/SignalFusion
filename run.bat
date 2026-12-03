@@ -43,6 +43,13 @@ if not exist "frontend\node_modules" (
     cd frontend && npm install && cd ..
 )
 
+if not defined SIGNALFUSION_API_TOKEN (
+    for /f %%T in ('python -c "import secrets; print(secrets.token_urlsafe(32))"') do set "SIGNALFUSION_API_TOKEN=%%T"
+)
+if not defined WAZUH_WEBHOOK_TOKEN (
+    for /f %%T in ('python -c "import secrets; print(secrets.token_urlsafe(32))"') do set "WAZUH_WEBHOOK_TOKEN=%%T"
+)
+
 echo.
 echo [*] Starting Backend Server (FastAPI on http://localhost:8000)...
 start "SignalFusion - Backend" cmd /k "cd backend && call venv\Scripts\activate.bat && python main.py"
@@ -56,6 +63,8 @@ echo   SignalFusion is now running!
 echo   Frontend: http://localhost:5173
 echo   Backend:  http://localhost:8000
 echo   API Docs: http://localhost:8000/docs
+echo   API token: !SIGNALFUSION_API_TOKEN!
+echo   Wazuh webhook token: !WAZUH_WEBHOOK_TOKEN!
 echo ========================================================
 echo.
 echo Opening dashboard in your browser in 3 seconds...

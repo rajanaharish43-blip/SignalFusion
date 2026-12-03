@@ -7,11 +7,17 @@ for _p in [_ROOT_DIR, _BASE_DIR]:
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisconnect
 from sqlalchemy.orm import Session
 from backend import database
 from backend.models import database_models as models
 from backend.models import schemas
+from backend.security import (
+    is_valid_api_token,
+    require_api_token,
+    require_wazuh_token,
+    websocket_api_token,
+)
 from backend.services import data_generator
 from backend.services import normalizer
 from backend.services import incident_engine
@@ -32,8 +38,8 @@ class ConnectionManager:
     def __init__(self):
         self.active_connections: List[WebSocket] = []
 
-    async def connect(self, websocket: WebSocket):
-        await websocket.accept()
+    async def connect(self, websocket: WebSocket, subprotocol: str | None = None):
+        await websocket.accept(subprotocol=subprotocol)
         self.active_connections.append(websocket)
 
     def disconnect(self, websocket: WebSocket):
@@ -51,15 +57,32 @@ manager = ConnectionManager()
 
 @router.websocket("/ws/dashboard")
 async def websocket_endpoint(websocket: WebSocket):
-    await manager.connect(websocket)
+    try:
+        is_valid = is_valid_api_token(
+            websocket_api_token(
+                websocket.headers.get("sec-websocket-protocol")
+            )
+        )
+    except HTTPException as error:
+        await websocket.close(code=1011, reason=error.detail)
+        return
+    if not is_valid:
+        await websocket.close(code=1008)
+        return
+
+    await manager.connect(websocket, subprotocol="signalfusion")
     try:
         while True:
-            data = await websocket.receive_text()
+            await websocket.receive_text()
     except WebSocketDisconnect:
         manager.disconnect(websocket)
 
 @router.post("/simulate/{scenario}")
-async def simulate_attack(scenario: str, db: Session = Depends(database.get_db)):
+async def simulate_attack(
+    scenario: str,
+    _auth: None = Depends(require_api_token),
+    db: Session = Depends(database.get_db),
+):
     raw_events = data_generator.generate_scenario(scenario)
     
     created_alerts = []
@@ -128,7 +151,11 @@ async def simulate_attack(scenario: str, db: Session = Depends(database.get_db))
     return {"message": f"Simulated {len(raw_events)} events"}
 
 @router.post("/alerts/wazuh")
-async def ingest_wazuh_alert(payload: dict, db: Session = Depends(database.get_db)):
+async def ingest_wazuh_alert(
+    payload: dict,
+    _auth: None = Depends(require_wazuh_token),
+    db: Session = Depends(database.get_db),
+):
     # Standardize to common alert format
     alert_data = normalizer.normalize_event(payload)
     db_alert = models.Alert(**alert_data.dict(exclude={"raw_data"}), raw_data=alert_data.raw_data)
@@ -180,7 +207,10 @@ async def ingest_wazuh_alert(payload: dict, db: Session = Depends(database.get_d
     return {"message": "Wazuh alert processed"}
 
 @router.get("/dashboard/stats")
-def get_dashboard_stats(db: Session = Depends(database.get_db)):
+def get_dashboard_stats(
+    _auth: None = Depends(require_api_token),
+    db: Session = Depends(database.get_db),
+):
     alerts = db.query(models.Alert).count()
     incidents = db.query(models.Incident).filter(models.Incident.status == "OPEN").count()
     critical = db.query(models.Incident).filter(
@@ -197,7 +227,10 @@ def get_dashboard_stats(db: Session = Depends(database.get_db)):
     }
 
 @router.get("/incidents")
-def get_incidents(db: Session = Depends(database.get_db)):
+def get_incidents(
+    _auth: None = Depends(require_api_token),
+    db: Session = Depends(database.get_db),
+):
     incidents = db.query(models.Incident).order_by(models.Incident.last_seen.desc()).all()
     result = []
     for inc in incidents:
@@ -212,7 +245,11 @@ def get_incidents(db: Session = Depends(database.get_db)):
     return result
 
 @router.get("/incidents/{incident_id}")
-def get_incident(incident_id: str, db: Session = Depends(database.get_db)):
+def get_incident(
+    incident_id: str,
+    _auth: None = Depends(require_api_token),
+    db: Session = Depends(database.get_db),
+):
     inc = db.query(models.Incident).filter(models.Incident.incident_id == incident_id).first()
     if not inc:
         return {"error": "Not found"}
@@ -244,6 +281,9 @@ def get_incident(incident_id: str, db: Session = Depends(database.get_db)):
     }
 
 @router.get("/alerts")
-def get_alerts(db: Session = Depends(database.get_db)):
+def get_alerts(
+    _auth: None = Depends(require_api_token),
+    db: Session = Depends(database.get_db),
+):
     alerts = db.query(models.Alert).order_by(models.Alert.timestamp.desc()).limit(100).all()
     return alerts

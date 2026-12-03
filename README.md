@@ -39,6 +39,7 @@ graph TD
 ## 🚀 Quick Start (Zero Docker Needed — Runs Anywhere!)
 
 SignalFusion is built to run on any computer with standard **Python (3.10+)** and **Node.js (18+)**. It uses an embedded **SQLite database by default**, so you don't need to configure PostgreSQL or install Docker Desktop.
+The startup scripts generate strong API and Wazuh webhook tokens when they are not already set and print them in the terminal. Enter the API token in the dashboard sign-in screen; keep both tokens private.
 
 ### Option 1: One-Click Launch (Easiest)
 
@@ -57,18 +58,31 @@ SignalFusion is built to run on any computer with standard **Python (3.10+)** an
 ### Option 2: Standard Manual Run
 
 #### 1. Start Backend (Terminal 1)
-```bash
+
+**Windows (PowerShell):**
+```powershell
 cd backend
 python -m venv venv
-# On Windows:
-venv\Scripts\activate
-# On Linux/macOS:
-source venv/bin/activate
-
+.\venv\Scripts\Activate.ps1
 pip install -r requirements.txt
+$env:SIGNALFUSION_API_TOKEN = (python -c "import secrets; print(secrets.token_urlsafe(32))")
+$env:WAZUH_WEBHOOK_TOKEN = (python -c "import secrets; print(secrets.token_urlsafe(32))")
 python main.py
 ```
+
+**Linux/macOS:**
+```bash
+cd backend
+python3 -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
+export SIGNALFUSION_API_TOKEN="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
+export WAZUH_WEBHOOK_TOKEN="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
+python main.py
+```
+
 *API will run on `http://localhost:8000` (Docs at `http://localhost:8000/docs`)*
+Enter `SIGNALFUSION_API_TOKEN` in the dashboard. For remote use, put the API and Wazuh webhook behind an HTTPS reverse proxy and do not expose the backend port directly.
 
 #### 2. Start Frontend (Terminal 2)
 ```bash
@@ -83,9 +97,22 @@ npm run dev
 ### Option 3: Run with Docker (Optional)
 
 If you prefer containers with PostgreSQL:
-```bash
-docker-compose up --build
+**Windows (PowerShell):**
+```powershell
+$env:POSTGRES_PASSWORD = (python -c "import secrets; print(secrets.token_hex(32))")
+$env:SIGNALFUSION_API_TOKEN = (python -c "import secrets; print(secrets.token_urlsafe(32))")
+$env:WAZUH_WEBHOOK_TOKEN = (python -c "import secrets; print(secrets.token_urlsafe(32))")
+docker compose up --build
 ```
+
+**Linux/macOS:**
+```bash
+export POSTGRES_PASSWORD="$(python -c 'import secrets; print(secrets.token_hex(32))')"
+export SIGNALFUSION_API_TOKEN="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
+export WAZUH_WEBHOOK_TOKEN="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
+docker compose up --build
+```
+The database port is not published to the host, and the backend and frontend are bound to localhost. Use an HTTPS reverse proxy for remote access.
 
 ---
 
@@ -100,9 +127,10 @@ docker-compose up --build
    - **Explainable Correlation Reasoning** (why the alerts were fused)
 
 ### Testing Real Wazuh Integration
-- **Live Wazuh SIEM:** Follow the setup guide in [`docs/wazuh-setup.md`](./docs/wazuh-setup.md) to point your Wazuh Manager to `http://<YOUR_IP>:8000/alerts/wazuh`.
+- **Live Wazuh SIEM:** Follow the setup guide in [`docs/wazuh-setup.md`](./docs/wazuh-setup.md) to configure authenticated HTTPS delivery from your Wazuh Manager.
 - **Wazuh Simulator:** Simulate real Wazuh webhooks without needing a full Wazuh cluster:
-  ```bash
+  ```powershell
+  $env:WAZUH_WEBHOOK_TOKEN = "<token printed by the startup script>"
   python backend/wazuh_simulator.py
   ```
 
